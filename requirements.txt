@@ -1,0 +1,47 @@
+1.  Backend (Python)
+fastapi==0.115.0
+uvicorn==0.30.6
+sqlalchemy==2.0.35
+pymysql==1.1.1
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+opencv-python==4.10.0.84
+pillow==10.4.0
+python-multipart==0.0.12
+pydantic[email]==2.9.2
+python-dotenv==1.0.1
+
+
+Installation backend:
+cd "C:\Users\Alan\Documents\KEYCE\B2\S2\API REST\Projet\xaf-sentry\backend"
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+
+
+2. rontend mobile (Node/Expo)
+Dependances dans package.json:
+
+expo
+react
+react-native
+@react-navigation/native
+@react-navigation/native-stack
+@react-native-async-storage/async-storage
+expo-camera
+expo-image-picker
+expo-status-bar
+react-native-safe-area-context
+react-native-screens
+typescript + @types/* (dev)
+
+Installation mobile:
+cd "C:\Users\Alan\Documents\KEYCE\B2\S2\API REST\Projet\xaf-sentry\mobile"
+npm install
+
+3. Base de donnees 
+
+Mode simple: SQLite (aucune installation externe)
+Mode prod/local DB: MySQL (si utilise via .env)
+(J'utilise Wamp)
+
