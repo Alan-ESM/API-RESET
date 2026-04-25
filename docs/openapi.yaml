@@ -1,0 +1,575 @@
+openapi: 3.0.3
+
+info:
+  title: XAF-Sentry API
+  description: >
+    API REST de detection de faux billets en Francs CFA (XAF) pour le Cameroun.
+    Tous les endpoints (sauf /auth/login et /auth/register) necessitent
+    un token JWT dans le header Authorization Bearer.
+    Le pipeline applique 3 couches : OpenCV, CNN, Colorimetrie.
+    Score minimal pour validation : 99.9%
+  version: 1.0.0
+  contact:
+    name: XAF-Sentry Team
+    email: contact@xafsentry.cm
+
+servers:
+  - url: http://localhost:8000
+    description: Serveur de developpement local
+  - url: http://192.168.1.100:8000
+    description: Serveur local reseau Wi-Fi
+
+tags:
+  - name: Authentification
+    description: Inscription et connexion des utilisateurs
+  - name: Detection
+    description: Analyse de billets via pipeline IA
+  - name: Historique
+    description: Consultation des analyses passees
+  - name: Health
+    description: Verification de letat du serveur
+
+paths:
+
+  /:
+    get:
+      tags:
+        - Health
+      summary: Verification que lAPI est en ligne
+      operationId: root
+      responses:
+        '200':
+          description: API operationnelle
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: online
+                  app:
+                    type: string
+                    example: XAF-Sentry
+                  version:
+                    type: string
+                    example: 1.0.0
+                  message:
+                    type: string
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Serveur en bonne sante
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Authentification
+      summary: Creer un compte utilisateur
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Compte cree avec succes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Authentification
+      summary: Connexion et recuperation du token JWT
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Connexion reussie - token JWT retourne
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/detect:
+    post:
+      tags:
+        - Detection
+      summary: Analyser une photo de billet
+      operationId: detectBill
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Photo du billet JPG ou PNG max 10 MB
+                bill_value:
+                  type: integer
+                  description: Valeur du billet en FCFA
+                  example: 5000
+      responses:
+        '200':
+          description: Analyse complete du billet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetectionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/history:
+    get:
+      tags:
+        - Historique
+      summary: Recuperer lhistorique des analyses
+      operationId: getHistory
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: skip
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Nombre delement a ignorer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Nombre maximum de resultats
+      responses:
+        '200':
+          description: Liste des analyses avec pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/history/{detection_id}:
+    get:
+      tags:
+        - Historique
+      summary: Detail dune analyse specifique
+      operationId: getDetectionDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: detection_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID de la detection
+      responses:
+        '200':
+          description: Detail complet de lanalyse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetectionDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenu via POST /api/v1/auth/login
+
+  schemas:
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: jean_dupont
+        password:
+          type: string
+          format: password
+          example: monMotDePasse123
+
+    LoginResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: Token JWT Bearer
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+        token_type:
+          type: string
+          example: bearer
+        expires_in:
+          type: integer
+          description: Duree de validite en secondes
+          example: 3600
+        user:
+          $ref: '#/components/schemas/UserInfo'
+
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          example: jean_dupont
+        email:
+          type: string
+          format: email
+          example: jean@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: monMotDePasse123
+
+    RegisterResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Compte cree avec succes
+        user:
+          $ref: '#/components/schemas/UserInfo'
+
+    UserInfo:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: jean_dupont
+        email:
+          type: string
+          example: jean@example.com
+        role:
+          type: string
+          enum:
+            - user
+            - admin
+          example: user
+
+    DetectionResponse:
+      type: object
+      properties:
+        detection_id:
+          type: integer
+          example: 42
+        verdict:
+          type: string
+          enum:
+            - AUTHENTIQUE
+            - FAUX BILLET
+          example: AUTHENTIQUE
+        is_authentic:
+          type: boolean
+          example: true
+        confidence_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.9994
+        confidence_percent:
+          type: string
+          example: "99.9400%"
+        processing_time_ms:
+          type: number
+          example: 145.32
+        bill_info:
+          type: object
+          properties:
+            value:
+              type: integer
+              nullable: true
+              example: 5000
+            currency:
+              type: string
+              example: XAF
+        analysis_details:
+          $ref: '#/components/schemas/AnalysisDetails'
+        rejection_reason:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    AnalysisDetails:
+      type: object
+      properties:
+        opencv:
+          type: object
+          properties:
+            score:
+              type: number
+              example: 0.9
+            blur_score:
+              type: number
+              example: 342.5
+            contour_density:
+              type: number
+              example: 0.0823
+            rectangle_detected:
+              type: boolean
+              example: true
+            bill_aspect_ratio:
+              type: number
+              example: 1.82
+        cnn:
+          type: object
+          properties:
+            score:
+              type: number
+              example: 0.95
+            channel_variance:
+              type: number
+              example: 0.0412
+            gradient_magnitude:
+              type: number
+              example: 28.7
+        color:
+          type: object
+          properties:
+            score:
+              type: number
+              example: 1.0
+            hue_mean:
+              type: number
+              example: 24.3
+            hue_std:
+              type: number
+              example: 18.6
+            saturation_mean:
+              type: number
+              example: 112.4
+            brightness_mean:
+              type: number
+              example: 178.2
+
+    HistoryResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          example: 47
+        page:
+          type: object
+          properties:
+            skip:
+              type: integer
+              example: 0
+            limit:
+              type: integer
+              example: 20
+            count:
+              type: integer
+              example: 20
+        detections:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetectionSummary'
+
+    DetectionSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 42
+        verdict:
+          type: string
+          enum:
+            - AUTHENTIQUE
+            - FAUX BILLET
+        is_authentic:
+          type: boolean
+        confidence_score:
+          type: number
+        confidence_percent:
+          type: string
+        bill_value:
+          type: integer
+          nullable: true
+        currency:
+          type: string
+          example: XAF
+        rejection_reason:
+          type: string
+          nullable: true
+        processing_time_ms:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+
+    DetectionDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        verdict:
+          type: string
+          enum:
+            - AUTHENTIQUE
+            - FAUX BILLET
+        is_authentic:
+          type: boolean
+        confidence_score:
+          type: number
+        confidence_percent:
+          type: string
+        bill_info:
+          type: object
+          properties:
+            value:
+              type: integer
+              nullable: true
+            currency:
+              type: string
+        scores_by_layer:
+          type: object
+          properties:
+            opencv:
+              type: number
+              nullable: true
+            cnn:
+              type: number
+              nullable: true
+            color:
+              type: number
+              nullable: true
+        rejection_reason:
+          type: string
+          nullable: true
+        processing_time_ms:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+          example: Description de lerreur
+
+  responses:
+    BadRequest:
+      description: Requete invalide
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Image trop volumineuse max 10 MB
+    Unauthorized:
+      description: Token JWT manquant ou invalide
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Token invalide ou expire
+    Forbidden:
+      description: Acces refuse
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Acces refuse
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Analyse 42 introuvable
+    Conflict:
+      description: Conflit - username ou email deja utilise
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Ce nom dutilisateur est deja pris
+    InternalError:
+      description: Erreur interne du serveur
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Erreur interne

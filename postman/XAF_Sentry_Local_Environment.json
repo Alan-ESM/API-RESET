@@ -1,0 +1,43 @@
+{
+  "name": "XAF-Sentry Local",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "enabled": true
+    },
+    {
+      "key": "auth_username",
+      "value": "testuser",
+      "enabled": true
+    },
+    {
+      "key": "auth_email",
+      "value": "test@xafsentry.cm",
+      "enabled": true
+    },
+    {
+      "key": "auth_password",
+      "value": "password123",
+      "enabled": true
+    },
+    {
+      "key": "bill_value",
+      "value": "1000",
+      "enabled": true
+    },
+    {
+      "key": "token",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "last_detection_id",
+      "value": "1",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment",
+  "_postman_exported_at": "2026-04-20T00:00:00.000Z",
+  "_postman_exported_using": "OpenAI Codex"
+}

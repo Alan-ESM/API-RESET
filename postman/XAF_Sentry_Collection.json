@@ -1,0 +1,561 @@
+{
+  "info": {
+    "_postman_id": "xaf-sentry-final-2024",
+    "name": "XAF-Sentry FINAL",
+    "description": "Collection complète XAF-Sentry. ORDRE : 1-Health → 2-Register → 3-Login → 4-Detect → 5-History",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "auth_username",
+      "value": "testuser",
+      "type": "string"
+    },
+    {
+      "key": "auth_email",
+      "value": "test@xafsentry.cm",
+      "type": "string"
+    },
+    {
+      "key": "auth_password",
+      "value": "password123",
+      "type": "string"
+    },
+    {
+      "key": "bill_value",
+      "value": "1000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "last_detection_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('App = XAF-Sentry', function () {",
+              "    var body = pm.response.json();",
+              "    pm.expect(body.app).to.equal('XAF-Sentry');",
+              "    pm.expect(body.status).to.equal('online');",
+              "});",
+              "pm.test('Reponse < 500ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(500);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/",
+          "host": ["{{base_url}}"],
+          "path": [""]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2 - Register (creer un compte)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 ou 409', function () {",
+              "    pm.expect([201, 409]).to.include(pm.response.code);",
+              "});",
+              "pm.test('Reponse JSON valide', function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "var body = pm.response.json();",
+              "if (pm.response.code === 201) {",
+              "    pm.test('Contient user.id', function () {",
+              "        pm.expect(body.user).to.have.property('id');",
+              "        pm.expect(body.user.id).to.be.a('number');",
+              "    });",
+              "    pm.test('Contient user.username', function () {",
+              "        pm.expect(body.user.username).to.be.a('string');",
+              "    });",
+              "} else {",
+              "    pm.test('Detail de conflit present', function () {",
+              "        pm.expect(body).to.have.property('detail');",
+              "    });",
+              "}",
+              "pm.test('Reponse < 500ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(500);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{auth_username}}\",\n  \"email\": \"{{auth_email}}\",\n  \"password\": \"{{auth_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "register"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3 - Login (token sauvegarde auto)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log('Envoi login vers : ' + pm.variables.get('base_url'));"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 - Login reussi', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('access_token present', function () {",
+              "    var body = pm.response.json();",
+              "    pm.expect(body).to.have.property('access_token');",
+              "    pm.expect(body.access_token).to.be.a('string');",
+              "    pm.expect(body.access_token.length).to.be.above(30);",
+              "});",
+              "pm.test('token_type = bearer', function () {",
+              "    pm.expect(pm.response.json().token_type).to.equal('bearer');",
+              "});",
+              "pm.test('expires_in = 3600', function () {",
+              "    pm.expect(pm.response.json().expires_in).to.equal(3600);",
+              "});",
+              "pm.test('Contient infos utilisateur', function () {",
+              "    var user = pm.response.json().user;",
+              "    pm.expect(user).to.have.property('id');",
+              "    pm.expect(user).to.have.property('username');",
+              "    pm.expect(user).to.have.property('role');",
+              "});",
+              "pm.test('Reponse < 500ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(500);",
+              "});",
+              "var token = pm.response.json().access_token;",
+              "if (token) {",
+              "    pm.collectionVariables.set('token', token);",
+              "    console.log('Token JWT sauvegarde (' + token.length + ' caracteres)');",
+              "} else {",
+              "    console.error('Aucun token dans la reponse !');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{auth_username}}\",\n  \"password\": \"{{auth_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3b - Login mauvais mdp (doit retourner 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Message erreur present', function () {",
+              "    var body = pm.response.json();",
+              "    pm.expect(body).to.have.property('detail');",
+              "    pm.expect(body.detail).to.be.a('string');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"testuser\",\n  \"password\": \"MAUVAIS_MOT_DE_PASSE\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3c - Login username inexistant (doit retourner 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 pour utilisateur inexistant', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Message erreur present', function () {",
+              "    pm.expect(pm.response.json().detail).to.be.a('string');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"utilisateur_inexistant_xyz\",\n  \"password\": \"password123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "4 - Detect (analyser un billet)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "var token = pm.collectionVariables.get('token');",
+              "if (!token || token.length === 0) {",
+              "    console.warn('ATTENTION: Pas de token. Lance le Login en premier !');",
+              "} else {",
+              "    console.log('Token present (' + token.length + ' chars)');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 - Analyse effectuee', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Contient verdict', function () {",
+              "    var body = pm.response.json();",
+              "    pm.expect(body).to.have.property('verdict');",
+              "    pm.expect(['AUTHENTIQUE', 'FAUX BILLET']).to.include(body.verdict);",
+              "});",
+              "pm.test('confidence_score entre 0 et 1', function () {",
+              "    var score = pm.response.json().confidence_score;",
+              "    pm.expect(score).to.be.a('number');",
+              "    pm.expect(score).to.be.within(0, 1);",
+              "});",
+              "pm.test('3 couches analyse presentes', function () {",
+              "    var det = pm.response.json().analysis_details;",
+              "    pm.expect(det).to.have.property('opencv');",
+              "    pm.expect(det).to.have.property('cnn');",
+              "    pm.expect(det).to.have.property('color');",
+              "});",
+              "pm.test('detection_id present', function () {",
+              "    var id = pm.response.json().detection_id;",
+              "    pm.expect(id).to.be.a('number');",
+              "    pm.collectionVariables.set('last_detection_id', String(id));",
+              "});",
+              "pm.test('Reponse < 5000ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "console.log('Verdict:', pm.response.json().verdict);",
+              "console.log('Score:', pm.response.json().confidence_percent);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": [],
+              "description": "Clique sur Select Files et choisis une photo JPG"
+            },
+            {
+              "key": "bill_value",
+              "value": "{{bill_value}}",
+              "type": "text",
+              "description": "Valeur du billet en FCFA"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/detect",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "detect"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "4b - Detect sans token (doit retourner 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 ou 403 sans token', function () {",
+              "    pm.expect([401, 403]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": []
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/detect",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "detect"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5 - History (liste des analyses)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Contient total', function () {",
+              "    var body = pm.response.json();",
+              "    pm.expect(body).to.have.property('total');",
+              "    pm.expect(body.total).to.be.a('number');",
+              "});",
+              "pm.test('Contient tableau detections', function () {",
+              "    pm.expect(pm.response.json().detections).to.be.an('array');",
+              "});",
+              "pm.test('Contient pagination', function () {",
+              "    var page = pm.response.json().page;",
+              "    pm.expect(page).to.have.property('skip');",
+              "    pm.expect(page).to.have.property('limit');",
+              "    pm.expect(page).to.have.property('count');",
+              "});",
+              "pm.test('Reponse < 500ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(500);",
+              "});",
+              "var body = pm.response.json();",
+              "console.log('Total analyses:', body.total);",
+              "console.log('Analyses recues:', body.detections.length);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/history?skip=0&limit=20",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "history"],
+          "query": [
+            {
+              "key": "skip",
+              "value": "0"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5b - History detail d'une analyse",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 ou 404', function () {",
+              "    pm.expect([200, 404]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "    pm.test('Contient scores_by_layer', function () {",
+              "        var body = pm.response.json();",
+              "        pm.expect(body).to.have.property('scores_by_layer');",
+              "        pm.expect(body.scores_by_layer).to.have.property('opencv');",
+              "        pm.expect(body.scores_by_layer).to.have.property('cnn');",
+              "        pm.expect(body.scores_by_layer).to.have.property('color');",
+              "    });",
+              "    pm.test('Contient bill_info', function () {",
+              "        pm.expect(pm.response.json()).to.have.property('bill_info');",
+              "    });",
+              "    console.log('Verdict:', pm.response.json().verdict);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/history/{{last_detection_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "history", "{{last_detection_id}}"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5c - History sans token (doit retourner 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 ou 403 sans token', function () {",
+              "    pm.expect([401, 403]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/history",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "history"]
+        }
+      },
+      "response": []
+    }
+  ]
+}
