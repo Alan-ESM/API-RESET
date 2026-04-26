@@ -1,0 +1,51 @@
+version: "3.9"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: studentcore-api
+    restart: unless-stopped
+    environment:
+      DB_DRIVER: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: student_db
+      SECRET_KEY: docker-studentcore-secret
+      APP_NAME: StudentCoreX
+      APP_VERSION: 2.1.0
+      BACKUP_DIR: /backup
+      BACKUP_INTERVAL_HOURS: 24
+      ENABLE_RESPONSE_CACHE: "true"
+      RESPONSE_BUDGET_MS: 200
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./backup:/backup
+
+  mysql:
+    image: mysql:8.0
+    container_name: studentcore-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: student_db
+    ports:
+      - "3306:3306"
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
